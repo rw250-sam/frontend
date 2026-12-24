@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<meta name="robots" content="noindex, nofollow">
+<title>Studio</title>
+</head>
+<body class="admin">
+<form id="login" hidden>
+  <h2>Sign in</h2>
+  <input id="email" type="email" placeholder="Email" aria-label="Email" required>
+  <input id="password" type="password" placeholder="Password" aria-label="Password" required>
+  <button class="btn">Log in</button>
+  <p id="login-msg" role="alert"></p>
+</form>
+<div id="dashboard" hidden>
+  <button id="logout" class="btn">Logout</button>
+  <form id="add">
+    <h2>Add New Project</h2>
+    <input name="title" placeholder="Title" aria-label="Title" required maxlength="100">
+    <input name="location" placeholder="Location" aria-label="Location" required maxlength="100">
+    <input name="year" type="number" min="1900" max="2100" placeholder="Year" aria-label="Year" required>
+    <select name="category" aria-label="Category"><option>Residential</option><option>Commercial</option><option>Interior</option></select>
+    <textarea name="description" rows="5" placeholder="Description" aria-label="Description" required maxlength="2000"></textarea>
+    <input name="image" type="file" accept="image/*" aria-label="Image" required>
+    <button class="btn">Add project</button>
+    <p id="add-msg" role="status"></p>
+  </form>
+  <h2>Projects</h2>
+  <ul id="list"></ul>
+</div>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
