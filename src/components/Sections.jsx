@@ -8,9 +8,9 @@ export const About = ({ blueprint = false }) => {
 
   return (
     <Section id="about" title={settings.about_title?.trim()} icon={FiInfo} blueprint={blueprint}>
-      <div className="ml-auto max-w-xl space-y-6 text-lg leading-8 text-stone-700">
+      <article className="ml-auto max-w-xl rounded-sm border border-stone-200 bg-white p-8 text-lg leading-8 text-stone-700 shadow-[12px_12px_0_rgba(214,211,209,0.9),20px_20px_35px_rgba(28,25,23,0.12)] transition-transform duration-300 hover:-translate-y-1 md:p-10">
         <p className="whitespace-pre-line">{settings.about_text}</p>
-      </div>
+      </article>
     </Section>
   )
 }

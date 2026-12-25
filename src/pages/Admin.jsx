@@ -796,8 +796,10 @@ function VisitorsPanel({ events, loading, error, deleting, onRefresh, onDelete }
   const maxDaily = Math.max(1, ...days.map(([, count]) => count))
   const pages = countTopValues(events, (event) => event.event === 'page_view', (event) => event.path)
   const clicks = countTopValues(events, (event) => event.event === 'click', (event) => event.label)
-  const cities = countTopValues(events, (event) => Boolean(event.city),
-    (event) => [event.city, event.country].filter(Boolean).join(', '))
+  const cities = countTopValues(events, (event) => Boolean(event.city || event.country),
+    (event) => event.city
+      ? [event.city, event.country].filter(Boolean).join(', ')
+      : event.country)
   const clickNames = {
     whatsapp: 'WhatsApp',
     view_projects: 'View projects',
@@ -1067,26 +1069,28 @@ function AccountSettings({ user, onUserUpdated, notify }) {
             {!emailEditing && <button type="button" onClick={() => setEmailEditing(true)} className={button}><FiEdit2 aria-hidden="true" />Edit email</button>}
           </div>
           <p className="text-sm"><span className="font-semibold">Current email:</span> {user?.email}</p>
-          <div>
-            <label htmlFor="account-new-email" className={fieldLabel}>New email</label>
-            <input id="account-new-email" type="email" autoComplete="email" required maxLength={100}
-              value={newEmail} onChange={(event) => setNewEmail(event.target.value)} className={input} disabled={!emailEditing || busyAction === 'email'} />
-          </div>
-          <div>
-            <label htmlFor="account-email-password" className={fieldLabel}>Current password</label>
-            <input id="account-email-password" type="password" autoComplete="current-password" required
-              value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} className={input} disabled={!emailEditing || busyAction === 'email'} />
-          </div>
           {emailEditing && (
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={primaryButton} disabled={busyAction === 'email'}>
-                {busyAction === 'email' ? <Spinner label="Updating email" /> : <FiMail aria-hidden="true" />}Update email
-              </button>
-              <button type="button" className={button} disabled={busyAction === 'email'}
-                onClick={() => { setNewEmail(''); setEmailPassword(''); setEmailEditing(false) }}>
-                <FiX aria-hidden="true" />Cancel
-              </button>
-            </div>
+            <>
+              <div>
+                <label htmlFor="account-new-email" className={fieldLabel}>New email</label>
+                <input id="account-new-email" type="email" autoComplete="email" required maxLength={100}
+                  value={newEmail} onChange={(event) => setNewEmail(event.target.value)} className={input} disabled={busyAction === 'email'} />
+              </div>
+              <div>
+                <label htmlFor="account-email-password" className={fieldLabel}>Current password</label>
+                <input id="account-email-password" type="password" autoComplete="current-password" required
+                  value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} className={input} disabled={busyAction === 'email'} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" className={primaryButton} disabled={busyAction === 'email'}>
+                  {busyAction === 'email' ? <Spinner label="Updating email" /> : <FiMail aria-hidden="true" />}Update email
+                </button>
+                <button type="button" className={button} disabled={busyAction === 'email'}
+                  onClick={() => { setNewEmail(''); setEmailPassword(''); setEmailEditing(false) }}>
+                  <FiX aria-hidden="true" />Cancel
+                </button>
+              </div>
+            </>
           )}
         </form>
 
@@ -1098,31 +1102,33 @@ function AccountSettings({ user, onUserUpdated, notify }) {
             </div>
             {!passwordEditing && <button type="button" onClick={() => setPasswordEditing(true)} className={button}><FiEdit2 aria-hidden="true" />Edit password</button>}
           </div>
-          <div>
-            <label htmlFor="account-current-password" className={fieldLabel}>Current password</label>
-            <input id="account-current-password" type="password" autoComplete="current-password" required
-              value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className={input} disabled={!passwordEditing || busyAction === 'password'} />
-          </div>
-          <div>
-            <label htmlFor="account-new-password" className={fieldLabel}>New password</label>
-            <input id="account-new-password" type="password" autoComplete="new-password" required minLength={12}
-              value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className={input} disabled={!passwordEditing || busyAction === 'password'} />
-          </div>
-          <div>
-            <label htmlFor="account-confirm-password" className={fieldLabel}>Confirm new password</label>
-            <input id="account-confirm-password" type="password" autoComplete="new-password" required minLength={12}
-              value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={input} disabled={!passwordEditing || busyAction === 'password'} />
-          </div>
           {passwordEditing && (
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={primaryButton} disabled={busyAction === 'password'}>
-                {busyAction === 'password' ? <Spinner label="Updating password" /> : <FiSave aria-hidden="true" />}Update password
-              </button>
-              <button type="button" className={button} disabled={busyAction === 'password'}
-                onClick={() => { setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); setPasswordEditing(false) }}>
-                <FiX aria-hidden="true" />Cancel
-              </button>
-            </div>
+            <>
+              <div>
+                <label htmlFor="account-current-password" className={fieldLabel}>Current password</label>
+                <input id="account-current-password" type="password" autoComplete="current-password" required
+                  value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
+              </div>
+              <div>
+                <label htmlFor="account-new-password" className={fieldLabel}>New password</label>
+                <input id="account-new-password" type="password" autoComplete="new-password" required minLength={12}
+                  value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
+              </div>
+              <div>
+                <label htmlFor="account-confirm-password" className={fieldLabel}>Confirm new password</label>
+                <input id="account-confirm-password" type="password" autoComplete="new-password" required minLength={12}
+                  value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" className={primaryButton} disabled={busyAction === 'password'}>
+                  {busyAction === 'password' ? <Spinner label="Updating password" /> : <FiSave aria-hidden="true" />}Update password
+                </button>
+                <button type="button" className={button} disabled={busyAction === 'password'}
+                  onClick={() => { setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); setPasswordEditing(false) }}>
+                  <FiX aria-hidden="true" />Cancel
+                </button>
+              </div>
+            </>
           )}
         </form>
       </div>
@@ -1137,6 +1143,7 @@ function AdminsPanel({ user, notify }) {
   const [admins, setAdmins] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [addAdminEditing, setAddAdminEditing] = useState(false)
   const [email, setEmail] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const [busyAction, setBusyAction] = useState('')
@@ -1175,6 +1182,7 @@ function AdminsPanel({ user, notify }) {
         await createAdminAccount(action.email, action.temporaryPassword)
         setEmail('')
         setTemporaryPassword('')
+        setAddAdminEditing(false)
         notify('success', `Admin account created for ${action.email}.`)
       } else {
         await removeAdminAccount(action.userId)
@@ -1217,28 +1225,41 @@ function AdminsPanel({ user, notify }) {
         </button>
       </div>
 
-      <form onSubmit={submitInvite} className={`${card} space-y-4 p-5 sm:p-6`}>
-        <div>
-          <h3 className="font-serif text-xl">Add an admin</h3>
-          <p className="mt-1 text-sm text-stone-600">Creates a confirmed Supabase Auth account and adds it to the admins table. Share the temporary password securely with the new admin.</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+      {addAdminEditing ? (
+        <form onSubmit={submitInvite} className={`${card} space-y-4 p-5 sm:p-6`}>
           <div>
-            <label htmlFor="new-admin-email" className={fieldLabel}>Email</label>
-            <input id="new-admin-email" type="email" autoComplete="email" required maxLength={254}
-              value={email} onChange={(event) => setEmail(event.target.value)} className={input} disabled={Boolean(busyAction)} />
+            <h3 className="font-serif text-xl">Add an admin</h3>
+            <p className="mt-1 text-sm text-stone-600">Creates a confirmed Supabase Auth account and adds it to the admins table. Share the temporary password securely with the new admin.</p>
           </div>
-          <div>
-            <label htmlFor="new-admin-password" className={fieldLabel}>Temporary password</label>
-            <input id="new-admin-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128}
-              value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)}
-              className={input} disabled={Boolean(busyAction)} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="new-admin-email" className={fieldLabel}>Email</label>
+              <input id="new-admin-email" type="email" autoComplete="email" required maxLength={254}
+                value={email} onChange={(event) => setEmail(event.target.value)} className={input} disabled={Boolean(busyAction)} />
+            </div>
+            <div>
+              <label htmlFor="new-admin-password" className={fieldLabel}>Temporary password</label>
+              <input id="new-admin-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128}
+                value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)}
+                className={input} disabled={Boolean(busyAction)} />
+            </div>
           </div>
-        </div>
-        <button type="submit" className={primaryButton} disabled={Boolean(busyAction)}>
-          <FiPlus aria-hidden="true" />Add admin
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryButton} disabled={Boolean(busyAction)}>
+              <FiPlus aria-hidden="true" />Add admin
+            </button>
+            <button type="button" className={button} disabled={Boolean(busyAction)}
+              onClick={() => { setEmail(''); setTemporaryPassword(''); setAddAdminEditing(false) }}>
+              <FiX aria-hidden="true" />Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className={primaryButton} disabled={Boolean(busyAction)}
+          onClick={() => setAddAdminEditing(true)}>
+          <FiPlus aria-hidden="true" />Add a new admin
         </button>
-      </form>
+      )}
 
       {loadError && (
         <div className={`${card} space-y-3 p-5`}>
