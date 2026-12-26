@@ -4,7 +4,7 @@ import { FaWhatsapp } from 'react-icons/fa'
 import { FiArrowLeft, FiArrowRight, FiBriefcase, FiGrid } from 'react-icons/fi'
 import { useSiteContent } from '../data/SiteContentContext'
 import { Grid, Section } from '../components/ui'
-import { btn, whatsappHref, wrap } from '../components/uiStyles'
+import { WHATSAPP_HIRE_MESSAGE, btn, whatsappHref, wrap } from '../components/uiStyles'
 import HeroScene from '../components/HeroScene'
 import { About, Services, People, Stats } from '../components/Sections'
 
@@ -37,7 +37,7 @@ export default function Home() {
   const currentSlideIndex = heroSlides.length ? slideState.index % heroSlides.length : 0
   const slide = heroSlides[currentSlideIndex] ?? null
   const previousSlide = slideState.previousIndex === null ? null : heroSlides[slideState.previousIndex]
-  const contactUrl = whatsappHref(settings?.whatsapp)
+  const contactUrl = whatsappHref(settings?.whatsapp, WHATSAPP_HIRE_MESSAGE)
 
   useEffect(() => {
     if (!motionEnabled || heroSlides.length < 2) return undefined
@@ -95,7 +95,7 @@ export default function Home() {
                   </Link>
                 )}
                 {contactUrl && (
-                  <a href={contactUrl} data-analytics-event="whatsapp"
+                  <a href={contactUrl} target="_blank" rel="noreferrer" data-analytics-event="whatsapp"
                     className={`${btn} inline-flex items-center gap-3 border-white/70 bg-transparent text-white transition-colors hover:bg-white hover:text-black`}>
                     <FaWhatsapp aria-hidden="true" />WhatsApp us
                   </a>
