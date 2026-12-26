@@ -149,31 +149,31 @@ export default function Contact() {
       <Section title="Send us an enquiry" icon={FiMail}>
       <Toast toast={toast} onDismiss={dismissToast} />
       <div className="grid gap-10 md:grid-cols-2 md:gap-12">
-        <form noValidate onSubmit={send} className="admin-entrance admin-card space-y-5 border border-stone-200 bg-white p-5 text-center md:p-8">
+        <form noValidate onSubmit={send} className="admin-entrance admin-card space-y-5 border border-stone-200 bg-white p-5 md:p-8">
           <div>
             <label htmlFor="contact-name" className="mb-2 block text-sm font-semibold">Your name</label>
             <input id="contact-name" name="name" autoComplete="name" required minLength={2} maxLength={50}
               aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'contact-name-error' : undefined}
-              onBlur={updateField} onChange={updateField} disabled={sending} className={`${field} text-center`} />
+              onBlur={updateField} onChange={updateField} disabled={sending} className={field} />
             <FieldError id="contact-name-error" message={errors.name} />
           </div>
           <div>
             <label htmlFor="contact-phone" className="mb-2 block text-sm font-semibold">Phone</label>
             <input id="contact-phone" name="phone" type="tel" autoComplete="tel" required maxLength={20}
               aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'contact-phone-error' : undefined}
-              onBlur={updateField} onChange={updateField} disabled={sending} className={`${field} text-center`} />
+              onBlur={updateField} onChange={updateField} disabled={sending} className={field} />
             <FieldError id="contact-phone-error" message={errors.phone} />
           </div>
           <div>
             <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold">Email</label>
             <input id="contact-email" name="email" type="email" autoComplete="email" required maxLength={100}
               aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'contact-email-error' : undefined}
-              onBlur={updateField} onChange={updateField} disabled={sending} className={`${field} text-center`} />
+              onBlur={updateField} onChange={updateField} disabled={sending} className={field} />
             <FieldError id="contact-email-error" message={errors.email} />
           </div>
           <div>
             <label htmlFor="contact-type" className="mb-2 block text-sm font-semibold">Project type</label>
-            <select id="contact-type" name="type" className={`${field} text-center`} disabled={sending}>
+            <select id="contact-type" name="type" className={field} disabled={sending}>
               <option>Residential</option>
               <option>Commercial</option>
               <option>Hospitality</option>
@@ -183,11 +183,11 @@ export default function Contact() {
             <label htmlFor="contact-message" className="mb-2 block text-sm font-semibold">Tell us about your project</label>
             <textarea id="contact-message" name="message" required minLength={10} maxLength={1000} rows={5}
               aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? 'contact-message-error' : undefined}
-              onBlur={updateField} onChange={updateField} disabled={sending} className={`${field} text-center`} />
+              onBlur={updateField} onChange={updateField} disabled={sending} className={field} />
             <FieldError id="contact-message-error" message={errors.message} />
           </div>
           <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-          <button type="submit" className={`${submitButton} mx-auto w-full md:w-auto`} disabled={sending}>
+          <button type="submit" className={`${submitButton} w-full md:w-auto`} disabled={sending}>
             {sending && <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-stone-300 border-t-white motion-safe:animate-spin" />}
             {!sending && <FiSend aria-hidden="true" />}
             <span>{sending ? 'Sending…' : 'Send message'}</span>
@@ -206,7 +206,7 @@ export default function Contact() {
           )}
           {contactUrl && (
             <a href={contactUrl} data-analytics-event="whatsapp" target="_blank" rel="noreferrer"
-              className={`${btn} mx-auto inline-flex items-center justify-center gap-3 bg-green-700 text-white hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-800`}>
+              className={`${btn} inline-flex items-center justify-center gap-3 bg-green-700 text-white hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-800`}>
               <FaWhatsapp aria-hidden="true" />
               Or message us on WhatsApp
             </a>
@@ -214,8 +214,8 @@ export default function Contact() {
         </form>
 
         <div className="admin-entrance space-y-6 md:pt-4">
-          <div className="space-y-4 text-center leading-7">
-            {settings?.address && <p className="flex flex-col items-center gap-2"><FiMapPin aria-hidden="true" className="mt-1 shrink-0" />{settings.address}</p>}
+          <div className="space-y-4 leading-7">
+            {settings?.address && <p className="flex items-start gap-2"><FiMapPin aria-hidden="true" className="mt-1 shrink-0" />{settings.address}</p>}
             {settings?.email && <p><a className="inline-flex items-center gap-2 underline underline-offset-4" href={`mailto:${settings.email}`}><FiMail aria-hidden="true" />{settings.email}</a></p>}
             {settings?.phone && <p><a className="inline-flex items-center gap-2 underline underline-offset-4" href={`tel:${settings.phone}`}><FiPhone aria-hidden="true" />{settings.phone}</a></p>}
           </div>

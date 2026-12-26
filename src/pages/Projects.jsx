@@ -15,7 +15,7 @@ export function Projects() {
       {loading ? <p role="status" className="px-5 py-20 text-center">Loading projects…</p> : (
         <Section title={<span role="heading" aria-level="1">Projects</span>} icon={FiGrid}>
           {projects.length > 0 && (
-            <div className="mb-10 flex flex-wrap justify-center gap-3">
+            <div className="mb-10 flex flex-wrap gap-3">
               <span className="inline-flex items-center gap-2 self-center text-sm font-semibold"><FiFilter aria-hidden="true" />Filter:</span>
               {['All', ...categories].map((category) => (
                 <button key={category} aria-pressed={type === category} onClick={() => setType(category)}
@@ -55,14 +55,14 @@ export function Project() {
     <>
       <title>{settings?.company_name ? `${p.title} | ${settings.company_name}` : `${p.title} | Form8 Studio`}</title>
       <Section title={<span role="heading" aria-level="1">{p.title}</span>} icon={FiLayers}>
-        {p.image_url && <img src={p.image_url} alt={p.title} className="mx-auto max-h-[75vh] w-full object-cover" />}
+        {p.image_url && <img src={p.image_url} alt={p.title} className="max-h-[75vh] w-full object-cover" />}
         {[p.category, p.location, p.year, p.size && `Size: ${p.size}`].filter(Boolean).length > 0 && (
-          <p className="mt-8 text-center text-stone-600">{[p.category, p.location, p.year, p.size && `Size: ${p.size}`].filter(Boolean).join('. ')}</p>
+          <p className="mt-8 text-stone-600">{[p.category, p.location, p.year, p.size && `Size: ${p.size}`].filter(Boolean).join('. ')}</p>
         )}
-        {p.description && <p className="mx-auto mt-4 max-w-2xl text-center text-lg leading-8">{p.description}</p>}
+        {p.description && <p className="mt-4 max-w-2xl text-lg leading-8">{p.description}</p>}
         {gallery.length > 0 && (
-          <div className="mt-12 text-center">
-            <h2 className="mb-6 flex items-center justify-center gap-3 font-serif text-3xl">
+          <div className="mt-12">
+            <h2 className="mb-6 flex items-center gap-3 font-serif text-3xl">
               <FiGrid aria-hidden="true" className="shrink-0 text-[0.7em]" />Project gallery
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
