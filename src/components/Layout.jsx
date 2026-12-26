@@ -7,8 +7,8 @@ import PrivacyConsent from './PrivacyConsent'
 import { useSiteContent } from '../data/SiteContentContext'
 import { ContentNotices } from '../data/SiteContent'
 import {
-  WHATSAPP_CONSULTATION_MESSAGE,
   WHATSAPP_HIRE_MESSAGE,
+  consultationEmailHref,
   whatsappHref,
   wrap,
 } from './uiStyles'
@@ -43,7 +43,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const { settings, loading, errors } = useSiteContent()
   const contactUrl = whatsappHref(settings?.whatsapp, WHATSAPP_HIRE_MESSAGE)
-  const consultationUrl = whatsappHref(settings?.whatsapp, WHATSAPP_CONSULTATION_MESSAGE)
+  const consultationUrl = consultationEmailHref(settings?.email)
   const phoneNumbers = [...new Set([settings?.phone, settings?.whatsapp].filter(Boolean))]
   useVisitorAnalytics(pathname, analyticsConsent)
   useEffect(() => {
@@ -159,7 +159,7 @@ export default function Layout() {
       {!footerInView && pathname !== '/contact' && (
         <div className="fixed right-4 bottom-4 z-30 flex gap-2 text-sm font-semibold">
           {consultationUrl
-            ? <a href={consultationUrl} target="_blank" rel="noreferrer" data-analytics-event="contact" className="inline-flex items-center gap-2 bg-black px-4 py-3 text-white shadow-lg"><FiBriefcase aria-hidden="true" />Get free consultation</a>
+            ? <a href={consultationUrl} data-analytics-event="contact" className="inline-flex items-center gap-2 bg-black px-4 py-3 text-white shadow-lg"><FiBriefcase aria-hidden="true" />Get free consultation</a>
             : <Link to="/contact" data-analytics-event="contact" className="inline-flex items-center gap-2 bg-black px-4 py-3 text-white shadow-lg"><FiBriefcase aria-hidden="true" />Get free consultation</Link>}
           {contactUrl && <a href={contactUrl} target="_blank" rel="noreferrer" data-analytics-event="whatsapp" className="inline-flex items-center gap-2 bg-green-700 px-4 py-3 text-white shadow-lg"><FaWhatsapp aria-hidden="true" />WhatsApp</a>}
         </div>
