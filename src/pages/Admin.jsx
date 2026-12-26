@@ -21,7 +21,6 @@ import {
   FiSearch,
   FiTrash2,
   FiUpload,
-  FiVideo,
   FiUsers,
   FiX,
 } from 'react-icons/fi'
@@ -510,8 +509,10 @@ function AboutVideoManager({ settings, notify, onChanged }) {
       const oldPath = getStoragePath(settings?.about_video_url)
       if (oldPath) await bucket.remove([oldPath])
       notify('success', 'About video uploaded.')
-    } catch {
-      notify('error', 'The About video could not be uploaded. Check the file and admin access, then try again.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown storage error.'
+      console.error('About video upload failed:', message)
+      notify('error', `About video upload failed: ${message}`)
     } finally {
       setBusy(false)
     }
