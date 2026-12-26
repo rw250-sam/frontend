@@ -20,6 +20,8 @@ import {
   FiSave,
   FiSearch,
   FiTrash2,
+  FiUpload,
+  FiVideo,
   FiUsers,
   FiX,
 } from 'react-icons/fi'
@@ -456,6 +458,125 @@ function SettingsForm({ settings, fields, onSave, notify }) {
   )
 }
 
+function AboutVideoManager({ settings, notify, onChanged }) {
+  const [busy, setBusy] = useState(false)
+  const [confirmation, setConfirmation] = useState(null)
+
+  const getStoragePath = (url) => {
+    if (!url) return null
+    const marker = '/about-media/'
+    const start = new URL(url).pathname.indexOf(marker)
+    return start < 0 ? null : decodeURIComponent(new URL(url).pathname.slice(start + marker.length))
+  }
+
+  const uploadVideo = async (event) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file) return
+    if (!file.type.startsWith('video/')) {
+      notify('error', 'Choose a video file for the About section.')
+      return
+    }
+    if (file.size > 52428800) {
+      notify('error', 'The video must be 50 MB or smaller.')
+      return
+    }
+
+    setBusy(true)
+    notify('info', 'Uploading About video…')
+    try {
+      const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : 'mp4'
+      const path = `${crypto.randomUUID()}.${extension}`
+      const bucket = supabase.storage.from('about-media')
+      const { error: uploadError } = await bucket.upload(path, file, {
+        contentType: file.type,
+        cacheControl: '3600',
+        upsert: false,
+      })
+      if (uploadError) throw uploadError
+
+      const videoUrl = bucket.getPublicUrl(path).data.publicUrl
+      const { error: updateError } = await supabase.from('site_settings')
+        .update({ about_video_url: videoUrl })
+        .eq('id', 1)
+        .select('about_video_url')
+        .maybeSingle()
+      if (updateError) {
+        await bucket.remove([path])
+        throw updateError
+      }
+
+      await onChanged(videoUrl)
+      const oldPath = getStoragePath(settings?.about_video_url)
+      if (oldPath) await bucket.remove([oldPath])
+      notify('success', 'About video uploaded.')
+    } catch {
+      notify('error', 'The About video could not be uploaded. Check the file and admin access, then try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeVideo = async () => {
+    setConfirmation(null)
+    if (busy) return
+    setBusy(true)
+    notify('info', 'Removing About video…')
+    try {
+      const oldPath = getStoragePath(settings?.about_video_url)
+      if (oldPath) {
+        const { error: removeError } = await supabase.storage.from('about-media').remove([oldPath])
+        if (removeError) throw removeError
+      }
+      const { error: updateError } = await supabase.from('site_settings')
+        .update({ about_video_url: null })
+        .eq('id', 1)
+      if (updateError) throw updateError
+      await onChanged(null)
+      notify('success', 'About video removed.')
+    } catch {
+      notify('error', 'The About video could not be removed. Check admin access and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <section className={`${card} space-y-5 p-5 sm:p-7`}>
+        <div>
+          <h2 className="font-serif text-2xl">About video</h2>
+          <p className="mt-1 text-sm text-stone-600">Upload a short video for the right side of the About section. Maximum size: 50 MB.</p>
+        </div>
+        {settings?.about_video_url && (
+          <div className="flex justify-center rounded-sm border border-stone-200 bg-stone-100 p-5">
+            <div className="w-52 rounded-[2.2rem] border-[8px] border-stone-900 bg-stone-900 p-1 shadow-lg">
+              <video src={settings.about_video_url} controls muted playsInline preload="metadata"
+                className="aspect-[9/16] w-full rounded-[1.55rem] bg-black object-cover" />
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <label className={`${primaryButton} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+            {busy ? <Spinner /> : <FiUpload aria-hidden="true" />}
+            {settings?.about_video_url ? 'Replace video' : 'Upload video'}
+            <input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" className="sr-only"
+              onChange={uploadVideo} disabled={busy} />
+          </label>
+          {settings?.about_video_url && (
+            <button type="button" className={button} disabled={busy}
+              onClick={() => setConfirmation({ kind: 'delete_video', label: 'the About video' })}>
+              <FiTrash2 aria-hidden="true" />Remove video
+            </button>
+          )}
+        </div>
+      </section>
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)}
+        onConfirm={() => removeVideo()} />
+    </>
+  )
+}
+
 function ConfirmDialog({ confirmation, onClose, onConfirm }) {
   const dialog = useRef(null)
 
@@ -477,7 +598,7 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
           <h2 id="confirm-title" className="font-serif text-3xl">
             {confirmation.kind === 'remove_admin'
               ? 'Confirm admin removal'
-              : confirmation.kind === 'delete' || confirmation.kind === 'delete_all_analytics'
+              : confirmation.kind === 'delete' || confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video' || confirmation.kind === 'delete_all_analytics'
                 ? 'Confirm deletion'
                 : confirmation.kind === 'create_admin' ? 'Confirm admin creation' : 'Confirm changes'}
           </h2>
@@ -488,6 +609,10 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
                 ? <>Remove administrator access for <span className="font-semibold">{confirmation.email}</span>? Their sign-in account will remain; only their admin entry will be removed.</>
                 : confirmation.kind === 'delete_all_analytics'
               ? <>Delete <span className="font-semibold">all visitor analytics</span>? This cannot be undone. Enquiries and other site data will not be deleted.</>
+              : confirmation.kind === 'delete_enquiry'
+              ? <>Delete the enquiry from <span className="font-semibold">{confirmation.label}</span>? This cannot be undone.</>
+              : confirmation.kind === 'delete_video'
+              ? <>Remove <span className="font-semibold">the About video</span>? This cannot be undone.</>
               : confirmation.kind === 'delete'
               ? <>Delete <span className="font-semibold">{confirmation.label}</span>? This cannot be undone.</>
               : confirmation.kind === 'reorder'
@@ -501,7 +626,11 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
           <button type="button" data-dialog-cancel onClick={onClose} className={button}>
             <FiX aria-hidden="true" />{confirmation.kind === 'delete_all_analytics'
               ? 'Keep analytics'
-              : confirmation.kind === 'remove_admin' ? 'Keep admin' : confirmation.kind === 'delete' ? 'Keep item' : 'Go back'}
+              : confirmation.kind === 'remove_admin'
+                ? 'Keep admin'
+                : confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video'
+                  ? 'Keep'
+                  : confirmation.kind === 'delete' ? 'Keep item' : 'Go back'}
           </button>
           <button type="button" onClick={onConfirm} className={primaryButton}>
             {confirmation.kind === 'create_admin'
@@ -510,7 +639,7 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
                 ? <><FiTrash2 aria-hidden="true" />Remove admin</>
                 : confirmation.kind === 'delete_all_analytics'
               ? <><FiTrash2 aria-hidden="true" />Delete all</>
-              : confirmation.kind === 'delete'
+              : confirmation.kind === 'delete' || confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video'
               ? <><FiTrash2 aria-hidden="true" />Delete</>
               : confirmation.kind === 'reorder'
                 ? <><FiCheck aria-hidden="true" />Confirm order</>
@@ -996,8 +1125,8 @@ function AccountSettings({ user, onUserUpdated, notify }) {
 
   const submitPassword = (event) => {
     event.preventDefault()
-    if (newPassword.length < 12) {
-      notify('error', 'Your new password must have at least 12 characters.')
+    if (newPassword.length < 4) {
+      notify('error', 'Your new password must have at least 4 characters.')
       return
     }
     if (newPassword !== confirmPassword) {
@@ -1098,7 +1227,7 @@ function AccountSettings({ user, onUserUpdated, notify }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-serif text-xl">Change password</h3>
-              <p className="mt-1 text-sm text-stone-600">Choose a new password of at least 12 characters.</p>
+              <p className="mt-1 text-sm text-stone-600">Choose a new password of at least 4 characters.</p>
             </div>
             {!passwordEditing && <button type="button" onClick={() => setPasswordEditing(true)} className={button}><FiEdit2 aria-hidden="true" />Edit password</button>}
           </div>
@@ -1111,12 +1240,12 @@ function AccountSettings({ user, onUserUpdated, notify }) {
               </div>
               <div>
                 <label htmlFor="account-new-password" className={fieldLabel}>New password</label>
-                <input id="account-new-password" type="password" autoComplete="new-password" required minLength={12}
+                <input id="account-new-password" type="password" autoComplete="new-password" required minLength={4}
                   value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
               </div>
               <div>
                 <label htmlFor="account-confirm-password" className={fieldLabel}>Confirm new password</label>
-                <input id="account-confirm-password" type="password" autoComplete="new-password" required minLength={12}
+                <input id="account-confirm-password" type="password" autoComplete="new-password" required minLength={4}
                   value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1239,7 +1368,7 @@ function AdminsPanel({ user, notify }) {
             </div>
             <div>
               <label htmlFor="new-admin-password" className={fieldLabel}>Temporary password</label>
-              <input id="new-admin-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128}
+              <input id="new-admin-password" type="password" autoComplete="new-password" required minLength={4} maxLength={128}
                 value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)}
                 className={input} disabled={Boolean(busyAction)} />
             </div>
@@ -1323,6 +1452,7 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
   const [loadError, setLoadError] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [statusAction, setStatusAction] = useState(null)
+  const [enquiryDeleteAction, setEnquiryDeleteAction] = useState(null)
   const [projectDeleteBusy, setProjectDeleteBusy] = useState(false)
   const [confirmation, setConfirmation] = useState(null)
   const drawerPanel = useRef(null)
@@ -1475,6 +1605,22 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
     }
   }
 
+  const deleteEnquiry = async (contact) => {
+    if (enquiryDeleteAction) return
+    setEnquiryDeleteAction(contact.id)
+    notify('info', 'Deleting enquiry…')
+    try {
+      const { error } = await supabase.from('contacts').delete().eq('id', contact.id)
+      if (error) throw new Error('delete-enquiry')
+      setContacts((current) => current.filter((item) => item.id !== contact.id))
+      notify('success', 'Enquiry deleted.')
+    } catch {
+      notify('error', 'We couldn’t delete this enquiry. Check your connection and try again.')
+    } finally {
+      setEnquiryDeleteAction(null)
+    }
+  }
+
   const removeProject = async (project) => {
     if (projectDeleteBusy) return
     setProjectDeleteBusy(true)
@@ -1576,6 +1722,10 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
 
   const confirmStatusChange = (contact, status) => {
     setConfirmation({ kind: 'status', label: contact.name || 'this enquiry', contact, status })
+  }
+
+  const confirmEnquiryDeletion = (contact) => {
+    setConfirmation({ kind: 'delete_enquiry', label: contact.name || 'this enquiry', contact })
   }
 
   const tabIcons = {
@@ -1738,6 +1888,10 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
                             {statusAction === contact.id ? <Spinner /> : <FiCheck aria-hidden="true" />}Mark replied
                           </button>
                         )}
+                        <button type="button" className={button} disabled={enquiryDeleteAction === contact.id}
+                          onClick={() => confirmEnquiryDeletion(contact)}>
+                          {enquiryDeleteAction === contact.id ? <Spinner /> : <FiTrash2 aria-hidden="true" />}Delete
+                        </button>
                       </div>
                     </article>
                   ))}
@@ -1789,7 +1943,19 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
                 ))}
 
               {tab === 'Company' && settings && <SettingsForm settings={settings} fields={COMPANY_FIELDS} onSave={saveSettings} notify={notify} />}
-              {tab === 'About' && settings && <SettingsForm settings={settings} fields={ABOUT_FIELDS} onSave={saveSettings} notify={notify} />}
+              {tab === 'About' && settings && (
+                <div className="space-y-6">
+                  <SettingsForm settings={settings} fields={ABOUT_FIELDS} onSave={saveSettings} notify={notify} />
+                  <AboutVideoManager
+                    settings={settings}
+                    notify={notify}
+                    onChanged={async (videoUrl) => {
+                      setSettings((current) => current ? { ...current, about_video_url: videoUrl } : current)
+                      await refreshContent()
+                    }}
+                  />
+                </div>
+              )}
               {tab === 'What we do' && settings && (
                 <div className="space-y-6">
                   <SettingsForm settings={settings} fields={SERVICES_TITLE_FIELDS} onSave={saveSettings} notify={notify} />
@@ -1832,6 +1998,7 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
           const current = confirmation
           setConfirmation(null)
           if (current.kind === 'status') void setStatus(current.contact.id, current.status)
+          else if (current.kind === 'delete_enquiry') void deleteEnquiry(current.contact)
           else if (current.kind === 'delete_all_analytics') void deleteAllVisitorAnalytics()
           else void removeProject(current.project)
         }} />

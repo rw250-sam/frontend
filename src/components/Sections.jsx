@@ -4,13 +4,38 @@ import { Section } from './ui'
 
 export const About = ({ blueprint = false }) => {
   const { settings } = useSiteContent()
-  if (!settings?.about_title?.trim() && !settings?.about_text?.trim()) return null
+  const hasContent = settings?.about_title?.trim() || settings?.about_text?.trim()
+  if (!hasContent && !settings?.about_video_url) return null
 
   return (
     <Section id="about" title={settings.about_title?.trim()} icon={FiInfo} blueprint={blueprint}>
-      <article className="ml-auto max-w-xl rounded-sm border border-stone-200 bg-white p-8 text-lg leading-8 text-stone-700 shadow-[12px_12px_0_rgba(214,211,209,0.9),20px_20px_35px_rgba(28,25,23,0.12)] transition-transform duration-300 hover:-translate-y-1 md:p-10">
-        <p className="whitespace-pre-line">{settings.about_text}</p>
-      </article>
+      <div className="grid items-center gap-10 md:grid-cols-2">
+        {hasContent && (
+          <article className="max-w-xl rounded-sm border border-stone-200 bg-white p-8 text-lg leading-8 text-stone-700 shadow-[12px_12px_0_rgba(214,211,209,0.9),20px_20px_35px_rgba(28,25,23,0.12)] transition-transform duration-300 hover:-translate-y-1 md:p-10">
+            <p className="whitespace-pre-line">{settings.about_text}</p>
+          </article>
+        )}
+        {settings.about_video_url && (
+          <div className="flex justify-center md:justify-end">
+            <div className="w-[min(78vw,19rem)] rounded-[3rem] border-[10px] border-stone-900 bg-stone-900 p-1 shadow-[18px_18px_35px_rgba(28,25,23,0.22)]">
+              <div className="relative aspect-[9/16] overflow-hidden rounded-[2.1rem] bg-black">
+                <div className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-full bg-stone-950" aria-hidden="true" />
+                <video
+                  src={settings.about_video_url}
+                  className="h-full w-full object-cover"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  preload="metadata"
+                  aria-label="About Form8 Studio"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </Section>
   )
 }
