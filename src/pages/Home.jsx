@@ -76,8 +76,8 @@ export default function Home() {
           )}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10" />
-          <div className={`${wrap} relative z-10 grid w-full flex-1 items-center gap-4 pb-32 pt-12 md:gap-8 md:pb-36 md:pt-16 lg:grid-cols-[1.05fr_0.95fr]`}>
-            <div className="relative max-w-3xl">
+          <div className={`${wrap} relative z-10 grid w-full flex-1 items-center gap-4 pb-32 pt-12 text-center md:gap-8 md:pb-36 md:pt-16 lg:grid-cols-[1.05fr_0.95fr]`}>
+            <div className="relative mx-auto max-w-3xl">
               {previousSlide && previousSlide.id !== slide.id && (
                 <div key={`copy-out-${previousSlide.id}-${slide.id}`} aria-hidden="true"
                   className="hero-copy-exit pointer-events-none absolute inset-x-0 top-0 z-10">
@@ -87,7 +87,7 @@ export default function Home() {
               <div key={slide.id} className="hero-copy-enter relative z-20">
                 <HeroSlideCopy slide={slide} />
               </div>
-              <div className="mt-9 flex flex-wrap gap-3 sm:gap-4">
+              <div className="mt-9 flex flex-wrap justify-center gap-3 sm:gap-4">
                 {projects.length > 0 && (
                   <Link to="/projects" data-analytics-event="view_projects"
                     className={`${btn} inline-flex items-center gap-3 border-white bg-white text-black transition-colors hover:bg-transparent hover:text-white`}>
@@ -105,7 +105,7 @@ export default function Home() {
             <HeroScene className="h-40 w-full sm:h-52 lg:h-[28rem] xl:h-[32rem]" />
           </div>
           {heroSlides.length > 1 && (
-            <div className="absolute bottom-28 left-5 z-10 flex items-center gap-3 text-sm md:bottom-10 md:left-12">
+            <div className="absolute bottom-28 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 text-sm md:bottom-10">
               <button type="button" onClick={() => move(-1)} aria-label="Previous slide"
                 className="grid h-11 w-11 place-items-center rounded-full border border-white/50 transition-colors hover:bg-white hover:text-black">
                 <FiArrowLeft aria-hidden="true" />
@@ -128,7 +128,9 @@ export default function Home() {
       {projects.length > 0 && (
         <Section title="Selected projects" icon={FiGrid} tone="bg-stone-100" blueprint>
           <Grid items={projects.slice(0, 4)} />
-          <Link to="/projects" data-analytics-event="view_projects" className={`${btn} mt-12 inline-flex items-center gap-2 border-black`}>View all projects<FiArrowRight aria-hidden="true" /></Link>
+          <div className="text-center">
+            <Link to="/projects" data-analytics-event="view_projects" className={`${btn} mt-12 inline-flex items-center gap-2 border-black`}>View all projects<FiArrowRight aria-hidden="true" /></Link>
+          </div>
         </Section>
       )}
       {settings && (

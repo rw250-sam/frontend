@@ -95,28 +95,28 @@ export default function Layout() {
       <ContentNotices loading={loading} errors={errors} />
       <main><Outlet /></main>
       <footer ref={footerRef} className="site-footer border-t border-stone-300 bg-white">
-        <div className={`${wrap} grid gap-12 py-16 md:grid-cols-2 md:gap-16 md:py-20`}>
+        <div className={`${wrap} grid gap-12 py-16 text-center md:grid-cols-2 md:gap-16 md:py-20`}>
           <div>
-            <Link to="/" onClick={handleLogoClick} className="inline-block">
-              <img src={logo} alt={settings?.company_name ?? 'Form8 Studio'} className="h-10 w-auto object-contain object-left" />
+            <Link to="/" onClick={handleLogoClick} className="block">
+              <img src={logo} alt={settings?.company_name ?? 'Form8 Studio'} className="mx-auto h-10 w-auto object-contain" />
             </Link>
             <p className="mt-5 font-serif text-lg text-stone-700">Designed and Built for Value.</p>
           </div>
           <div className="grid gap-10 sm:grid-cols-2">
             <nav aria-label="Studio footer" className="space-y-2">
-              <h2 className="mb-5 flex items-center gap-2 font-serif text-2xl text-stone-900">
+              <h2 className="mb-5 flex items-center justify-center gap-2 font-serif text-2xl text-stone-900">
                 <FiGrid aria-hidden="true" className="text-[0.8em]" />Studio
               </h2>
               {studioLinks.map(([to, label]) => (
                 <Link key={label} to={to}
                   data-analytics-event={to === '/contact' ? 'contact' : to === '/projects' ? 'view_projects' : undefined}
-                  className="block w-fit py-1 text-sm font-medium tracking-wide text-stone-600 hover:text-stone-950 hover:underline">
+                  className="mx-auto block w-fit py-1 text-sm font-medium tracking-wide text-stone-600 hover:text-stone-950 hover:underline">
                   {label}
                 </Link>
               ))}
             </nav>
             <address className="not-italic">
-              <h2 className="mb-5 flex items-center gap-2 font-serif text-2xl text-stone-900">
+              <h2 className="mb-5 flex items-center justify-center gap-2 font-serif text-2xl text-stone-900">
                 <FiMail aria-hidden="true" className="text-[0.8em]" />Contact
               </h2>
               <div className="space-y-3 text-sm leading-7 tracking-wide text-stone-600">
@@ -129,9 +129,9 @@ export default function Layout() {
             </address>
           </div>
         </div>
-        <div className={`${wrap} flex flex-col gap-5 border-t border-stone-300 py-6 text-xs tracking-wide text-stone-600 md:flex-row md:items-center md:justify-between`}>
+        <div className={`${wrap} flex flex-col items-center gap-5 border-t border-stone-300 py-6 text-center text-xs tracking-wide text-stone-600`}>
           <p>© {new Date().getFullYear()} {settings?.company_name ?? 'Form8 Studio'}. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             {settings?.email && (
               <a className="inline-flex min-h-10 items-center gap-2 px-3 font-medium hover:text-stone-950" href={`mailto:${settings.email}`}>
                 <FiMail aria-hidden="true" />{settings.email}
@@ -151,7 +151,7 @@ export default function Layout() {
         </div>
       </footer>
       {!footerInView && pathname !== '/contact' && (
-        <div className="fixed right-4 bottom-4 z-30 flex gap-2 text-sm font-semibold">
+        <div className="fixed bottom-4 left-1/2 z-30 flex w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2 text-sm font-semibold">
           <Link to="/contact" data-analytics-event="contact" className="inline-flex items-center gap-2 bg-black px-4 py-3 text-white shadow-lg"><FiBriefcase aria-hidden="true" />Get free consultation</Link>
           {contactUrl && <a href={contactUrl} data-analytics-event="whatsapp" className="inline-flex items-center gap-2 bg-green-700 px-4 py-3 text-white shadow-lg"><FaWhatsapp aria-hidden="true" />WhatsApp</a>}
         </div>
