@@ -40,27 +40,85 @@ const card = 'admin-card border border-stone-200 bg-white'
 const fieldLabel = 'mb-2 block text-sm font-semibold'
 
 async function toWebp(file) {
-  const bmp = await createImageBitmap(file)
+  let bmp
+  try {
+    bmp = await createImageBitmap(file)
+  } catch {
+    throw new Error('The image could not be opened. Choose a valid image file.')
+  }
   const scale = Math.min(1, 1200 / bmp.width)
   const canvas = Object.assign(document.createElement('canvas'), { width: bmp.width * scale, height: bmp.height * scale })
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('resize')
+  if (!context) {
+    bmp.close()
+    throw new Error('The browser could not prepare the image for resizing.')
+  }
   context.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  bmp.close()
   for (let quality = 0.85; quality > 0.2; quality -= 0.1) {
     const blob = await new Promise((resolve, reject) => {
-      canvas.toBlob((result) => result ? resolve(result) : reject(new Error('encode')), 'image/webp', quality)
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The browser could not encode the image as WebP.')), 'image/webp', quality)
     })
     if (blob.type !== 'image/webp' || blob.size >= 200000) continue
     return blob
   }
-  throw new Error('size')
+  throw new Error('The image could not be resized below 200 KB. Choose a smaller image.')
 }
 
-async function upload(file) {
+function logSupabaseError(operation, error) {
+  const value = error && typeof error === 'object' ? error : {}
+  console.error(`[Supabase ${operation}]`, {
+    code: value.code ?? value.statusCode ?? null,
+    message: value.message ?? String(error),
+    details: value.details ?? value.error ?? null,
+  })
+}
+
+function getErrorMessage(error) {
+  if (error instanceof Error) return error.message
+  if (error && typeof error === 'object' && 'message' in error) return String(error.message)
+  return String(error)
+}
+
+function slugBase(title) {
+  return String(title).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'story'
+}
+
+async function uniqueJournalSlug(title, editingId) {
+  const base = slugBase(title)
+  for (let suffix = 1; ; suffix += 1) {
+    const slug = suffix === 1 ? base : `${base}-${suffix}`
+    let query = supabase.from('journal_posts').select('id').eq('slug', slug)
+    if (editingId) query = query.neq('id', editingId)
+    const { data, error } = await query.limit(1)
+    if (error) {
+      logSupabaseError('journal_posts slug lookup', error)
+      throw error
+    }
+    if (!data?.length) return slug
+  }
+}
+
+async function upload(file, operation = 'Image upload') {
   const path = `${crypto.randomUUID()}.webp`
   const bucket = supabase.storage.from('project-images')
-  const { error } = await bucket.upload(path, await toWebp(file), { contentType: 'image/webp' })
-  if (error) throw error
+  const webp = await toWebp(file)
+  let result
+  try {
+    result = await bucket.upload(path, webp, {
+      contentType: 'image/webp',
+      upsert: false,
+    })
+  } catch (error) {
+    logSupabaseError(`${operation} storage upload`, error)
+    throw error
+  }
+  const { error } = result
+  if (error) {
+    logSupabaseError(`${operation} storage upload`, error)
+    throw error
+  }
   return bucket.getPublicUrl(path).data.publicUrl
 }
 
@@ -688,35 +746,41 @@ function JournalManager({ posts, onChanged, notify }) {
     if (busy) return
     const form = new FormData(event.currentTarget)
     const title = String(form.get('title') ?? '').trim()
-    const slug = String(form.get('slug') ?? '').trim().toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    if (!slug) {
-      notify('error', 'Add a title or a URL slug containing English letters or numbers.')
-      return
-    }
+    const body = String(form.get('content') ?? '').trim()
     const image = form.get('image')
-    const row = {
-      title,
-      slug,
-      category: String(form.get('category') ?? '').trim(),
-      content: String(form.get('content') ?? '').trim(),
-      published: form.has('published'),
+    if (!title || !body || (!editing?.id && !image?.size)) {
+      notify('error', 'Enter a title and story text, and choose an image for a new story.')
+      return
     }
     let uploadedUrl = null
     let saved = false
     let warning = ''
+    let failureStage = 'slug lookup'
     setBusy(true)
     try {
+      const slug = await uniqueJournalSlug(title, editing?.id)
+      const row = {
+        title,
+        slug,
+        category: String(form.get('category') ?? '').trim(),
+        body,
+        published: form.has('published'),
+      }
       if (image?.size) {
         notify('info', 'Preparing and uploading story image…')
-        uploadedUrl = await upload(image)
+        failureStage = 'image upload'
+        uploadedUrl = await upload(image, 'Journal story image')
         row.image_url = uploadedUrl
       }
+      failureStage = editing?.id ? 'update' : 'insert'
       const request = editing?.id
         ? supabase.from('journal_posts').update(row).eq('id', editing.id)
         : supabase.from('journal_posts').insert(row)
       const { error } = await request
-      if (error) throw error
+      if (error) {
+        logSupabaseError(`journal_posts ${failureStage}`, error)
+        throw error
+      }
       saved = true
       if (uploadedUrl && editing?.image_url) {
         try {
@@ -733,8 +797,9 @@ function JournalManager({ posts, onChanged, notify }) {
           console.error('Could not remove the unused journal image after a failed save.')
         }
       }
-      console.error('Journal post save failed:', error)
-      notify('error', 'We couldn’t save this story. Check the required fields, image, and your connection.')
+      const details = getErrorMessage(error)
+      console.error(`Journal story ${failureStage} failed:`, details)
+      notify('error', `Story ${failureStage} failed: ${details}`)
       setBusy(false)
       return
     }
@@ -757,8 +822,8 @@ function JournalManager({ posts, onChanged, notify }) {
         .update({ published: !post.published }).eq('id', post.id)
       if (error) throw error
     } catch (error) {
-      console.error('Journal post publishing failed:', error)
-      notify('error', 'We couldn’t change this story’s publishing status. Try again.')
+      logSupabaseError(`journal_posts ${post.published ? 'unpublish' : 'publish'}`, error)
+      notify('error', `Story publishing failed: ${getErrorMessage(error)}`)
       setBusy(false)
       return
     }
@@ -787,8 +852,8 @@ function JournalManager({ posts, onChanged, notify }) {
         warning = 'Its image could not be removed from storage.'
       }
     } catch (error) {
-      console.error('Journal post deletion failed:', error)
-      notify('error', 'We couldn’t delete this story. Check your connection and try again.')
+      logSupabaseError('journal_posts delete', error)
+      notify('error', `Story delete failed: ${getErrorMessage(error)}`)
       setBusy(false)
       return
     }
@@ -816,24 +881,20 @@ function JournalManager({ posts, onChanged, notify }) {
               <label htmlFor="journal-title" className={fieldLabel}>Title</label>
               <input id="journal-title" name="title" defaultValue={editing.title ?? ''} required maxLength={200} className={input} disabled={busy} />
             </div>
-            <div>
-              <label htmlFor="journal-slug" className={fieldLabel}>URL slug</label>
-              <input id="journal-slug" name="slug" defaultValue={editing.slug ?? ''} maxLength={200}
-                placeholder="Generated from the title if blank" className={input} disabled={busy} />
-            </div>
+            <p className="self-end text-sm text-stone-600">The URL slug is generated from the title and checked for uniqueness.</p>
             <div className="sm:col-span-2">
               <label htmlFor="journal-category" className={fieldLabel}>Category</label>
               <input id="journal-category" name="category" defaultValue={editing.category ?? ''} maxLength={100} className={input} disabled={busy} />
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="journal-content" className={fieldLabel}>Story text</label>
-              <textarea id="journal-content" name="content" defaultValue={editing.content ?? ''} rows={14} required
+              <textarea id="journal-content" name="content" defaultValue={editing.body ?? ''} rows={14} required
                 className={input} disabled={busy} />
               <p className="mt-2 text-sm text-stone-600">Text only. Line breaks are preserved on the published story.</p>
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="journal-image" className={fieldLabel}>Story image</label>
-              <input id="journal-image" name="image" type="file" accept="image/*" required={!editing.id && !editing.image_url}
+              <input id="journal-image" name="image" type="file" accept="image/*" required={!editing.id}
                 className={`${input} file:mr-3 file:border-0 file:bg-stone-100 file:px-3 file:py-2`} disabled={busy} />
               {editing.image_url && <img src={editing.image_url} alt="" className="mt-3 aspect-[3/2] max-h-64 w-full object-cover sm:w-96" />}
             </div>

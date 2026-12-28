@@ -94,7 +94,7 @@ export function JournalPost() {
         )}
         <div className={`${wrap} pt-12 md:pt-16`}>
           <p className="max-w-3xl whitespace-pre-wrap text-base leading-8 text-stone-700 md:text-lg md:leading-9">
-            {post.content}
+            {post.body}
           </p>
         </div>
       </article>
