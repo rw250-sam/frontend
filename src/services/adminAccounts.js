@@ -46,6 +46,13 @@ export async function createAdminAccount(email, temporaryPassword) {
   })
 }
 
+export async function changeOwnAdminEmail(email, currentPassword) {
+  return request('/email', {
+    method: 'PATCH',
+    body: { email, current_password: currentPassword },
+  })
+}
+
 export async function removeAdminAccount(userId) {
   return request(`/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 }

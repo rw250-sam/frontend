@@ -9,15 +9,15 @@ import { About, Services, People, Stats } from '../components/Sections'
 function HeroSlideCopy({ slide }) {
   return (
     <>
-      {slide.title && (
-        <h1 className="max-w-[16ch] font-serif text-4xl leading-[0.98] tracking-[-0.025em] sm:text-5xl md:text-6xl lg:text-7xl">
-          {slide.title}
-        </h1>
-      )}
       {slide.location && (
         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-white/75 sm:text-sm">
           {slide.location}
         </p>
+      )}
+      {slide.title && (
+        <h1 className="max-w-[16ch] font-serif text-4xl leading-[0.98] tracking-[-0.025em] sm:text-5xl md:text-6xl lg:text-7xl">
+          {slide.title}
+        </h1>
       )}
       {(slide.description || slide.subtitle) && (
         <p className="mt-4 max-w-2xl text-sm leading-6 text-white/85 sm:text-base sm:leading-7">

@@ -27,7 +27,12 @@ import {
 } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
 import { supabase } from '../services/supabase'
-import { createAdminAccount, listAdminAccounts, removeAdminAccount } from '../services/adminAccounts'
+import {
+  changeOwnAdminEmail,
+  createAdminAccount,
+  listAdminAccounts,
+  removeAdminAccount,
+} from '../services/adminAccounts'
 import { useSiteContent } from '../data/SiteContentContext'
 import Toast from '../components/Toast'
 import BlueprintBackground from '../components/BlueprintBackground'
@@ -1445,20 +1450,33 @@ function AccountSettings({ user, onUserUpdated, notify }) {
   const updateEmail = async (action) => {
     setBusyAction('email')
     try {
-      const { error: verificationError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: action.password,
+      const { user: updatedUser } = await changeOwnAdminEmail(action.email, action.password)
+      let refreshedUser = null
+      let refreshFailed = false
+      try {
+        const { data, error } = await supabase.auth.refreshSession()
+        refreshedUser = data.session?.user ?? null
+        refreshFailed = Boolean(error) || !refreshedUser
+        if (error) console.error('Email updated but the Supabase session could not be refreshed:', error.message)
+      } catch (error) {
+        refreshFailed = true
+        console.error('Email updated but the Supabase session refresh failed:', error)
+      }
+      onUserUpdated({
+        ...user,
+        ...(refreshedUser ?? {}),
+        ...updatedUser,
+        email: updatedUser.email,
       })
-      if (verificationError) throw new Error('verify-email')
-      const { data, error } = await supabase.auth.updateUser({ email: action.email })
-      if (error) throw new Error('email')
-      if (data.user) onUserUpdated(data.user)
       setNewEmail('')
       setEmailPassword('')
       setEmailEditing(false)
-      notify('success', 'Email change requested. Check the new email for confirmation instructions.')
-    } catch {
-      notify('error', 'Email could not be changed. Verify your current password and try again.')
+      notify('success', refreshFailed
+        ? 'Email updated. Refresh the page if your session still shows the previous email.'
+        : 'Email updated.')
+    } catch (error) {
+      setEmailPassword('')
+      notify('error', error instanceof Error ? error.message : 'Email could not be changed. Try again.')
     } finally {
       setBusyAction('')
     }
@@ -1496,7 +1514,6 @@ function AccountSettings({ user, onUserUpdated, notify }) {
     setConfirmation(null)
     setPendingAction(null)
     if (action?.type === 'profile') void updateProfile(action)
-    if (action?.type === 'email') void updateEmail(action)
     if (action?.type === 'password') void updatePassword(action)
   }
 
@@ -1531,7 +1548,7 @@ function AccountSettings({ user, onUserUpdated, notify }) {
       notify('error', 'Enter a different sign-in email address.')
       return
     }
-    requestConfirmation({ type: 'email', email, password: emailPassword }, 'your sign-in email')
+    void updateEmail({ email, password: emailPassword })
   }
 
   const submitPassword = (event) => {
@@ -1604,7 +1621,7 @@ function AccountSettings({ user, onUserUpdated, notify }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-serif text-xl">Change email</h3>
-              <p className="mt-1 text-sm text-stone-600">Supabase may require email confirmation before the change takes effect.</p>
+              <p className="mt-1 text-sm text-stone-600">Your current password is checked before the email changes immediately.</p>
             </div>
             {!emailEditing && <button type="button" onClick={() => setEmailEditing(true)} className={button}><FiEdit2 aria-hidden="true" />Edit email</button>}
           </div>
