@@ -9,6 +9,7 @@ const EMPTY_CONTENT = {
   heroSlides: [],
   teamMembers: [],
   projects: [],
+  journalPosts: [],
 }
 
 const queries = [
@@ -18,6 +19,7 @@ const queries = [
   ['heroSlides', () => supabase.from('hero_slides').select('*').order('sort_order')],
   ['teamMembers', () => supabase.from('team_members').select('*').order('sort_order')],
   ['projects', () => supabase.from('projects').select('*').order('featured', { ascending: false }).order('created_at', { ascending: false })],
+  ['journalPosts', () => supabase.from('journal_posts').select('*').eq('published', true).order('created_at', { ascending: false })],
 ]
 
 const labels = {
@@ -27,6 +29,7 @@ const labels = {
   heroSlides: 'home slides',
   teamMembers: 'team members',
   projects: 'projects',
+  journalPosts: 'journal posts',
 }
 
 export function SiteContentProvider({ children }) {

@@ -8,6 +8,7 @@ import Home from './pages/Home'
 import { Projects, Project } from './pages/Projects'
 import Contact from './pages/Contact'
 import { Privacy, Terms } from './pages/Legal'
+import { Journal, JournalPost } from './pages/Journal'
 import { About, People, Services, Stats } from './components/Sections'
 
 createRoot(document.getElementById('root')).render(
@@ -19,6 +20,8 @@ createRoot(document.getElementById('root')).render(
           <Route index element={<Home />} />
           <Route path="projects" element={<Projects />} />
           <Route path="projects/:id" element={<Project />} />
+          <Route path="journal" element={<Journal />} />
+          <Route path="journal/:slug" element={<JournalPost />} />
           <Route path="about" element={<><title>About</title><h1 className="sr-only">About</h1><About /><People /><Stats /></>} />
           <Route path="services" element={<><title>Services</title><h1 className="sr-only">Services</h1><Services /></>} />
           <Route path="contact" element={<Contact />} />

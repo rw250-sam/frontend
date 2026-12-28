@@ -3,6 +3,7 @@ import {
   FiArrowDown,
   FiArrowUp,
   FiBarChart2,
+  FiBookOpen,
   FiBriefcase,
   FiCheck,
   FiEdit2,
@@ -350,6 +351,8 @@ const COMPANY_FIELDS = [
   { name: 'email', label: 'Email', type: 'email', group: 'Contact details' },
   { name: 'phone', label: 'Phone', type: 'tel', group: 'Contact details' },
   { name: 'whatsapp', label: 'WhatsApp number (digits only, starting with 250)', type: 'tel', digitsOnly: true, group: 'Contact details' },
+  { name: 'instagram_url', label: 'Instagram URL', type: 'url', group: 'Social links' },
+  { name: 'tiktok_url', label: 'TikTok URL', type: 'url', group: 'Social links' },
 ]
 const ABOUT_FIELDS = [
   { name: 'about_title', label: 'About title', group: 'About content' },
@@ -578,6 +581,311 @@ function AboutVideoManager({ settings, notify, onChanged }) {
   )
 }
 
+function CallToActionImageManager({ settings, notify, onChanged }) {
+  const [busy, setBusy] = useState(false)
+
+  const saveImage = async (event) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file || busy) return
+    setBusy(true)
+    let imageUrl = null
+    let saved = false
+    try {
+      notify('info', 'Preparing and uploading the project band image…')
+      imageUrl = await upload(file)
+      const { error } = await supabase.from('site_settings').update({ cta_image_url: imageUrl }).eq('id', 1)
+      if (error) throw error
+      saved = true
+    } catch (error) {
+      if (imageUrl && !saved) {
+        try {
+          await removeImages([imageUrl])
+        } catch {
+          console.error('Could not remove the unused project band image after a failed save.')
+        }
+      }
+      console.error('Project band image upload failed:', error)
+      notify('error', 'We couldn’t save the project band image. Check the image and your connection.')
+      setBusy(false)
+      return
+    }
+
+    let warning = ''
+    try {
+      await onChanged(imageUrl)
+    } catch {
+      warning = 'The image was saved, but the site preview could not refresh.'
+    }
+    if (settings?.cta_image_url) {
+      try {
+        await removeImages([settings.cta_image_url])
+      } catch {
+        warning = 'The image was saved, but the previous image could not be removed from storage.'
+      }
+    }
+    notify(warning ? 'error' : 'success', warning || 'Project band image saved.')
+    setBusy(false)
+  }
+
+  const removeImage = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const { error } = await supabase.from('site_settings').update({ cta_image_url: null }).eq('id', 1)
+      if (error) throw error
+    } catch (error) {
+      console.error('Project band image removal failed:', error)
+      notify('error', 'We couldn’t remove the project band image. Check your connection and try again.')
+      setBusy(false)
+      return
+    }
+    let warning = ''
+    try {
+      await onChanged(null)
+    } catch {
+      warning = 'The image was removed, but the site preview could not refresh.'
+    }
+    try {
+      await removeImages([settings?.cta_image_url])
+    } catch {
+      warning = 'The image was removed from the website, but its storage file could not be deleted.'
+    }
+    notify(warning ? 'error' : 'success', warning || 'Project band image removed.')
+    setBusy(false)
+  }
+
+  return (
+    <section className={`${card} space-y-5 p-5 sm:p-7`}>
+      <div>
+        <h2 className="font-serif text-2xl">Project band image</h2>
+        <p className="mt-1 text-sm text-stone-600">Used behind “Let’s create something together.” Images are resized to WebP before upload.</p>
+      </div>
+      {settings?.cta_image_url && <img src={settings.cta_image_url} alt="Current project band" className="aspect-[3/1] max-h-64 w-full object-cover" />}
+      <div className="flex flex-wrap gap-3">
+        <label className={`${primaryButton} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+          {busy ? <Spinner /> : <FiUpload aria-hidden="true" />}
+          {settings?.cta_image_url ? 'Replace image' : 'Upload image'}
+          <input type="file" accept="image/*" className="sr-only" onChange={saveImage} disabled={busy} />
+        </label>
+        {settings?.cta_image_url && (
+          <button type="button" className={button} onClick={() => { void removeImage() }} disabled={busy}>
+            <FiTrash2 aria-hidden="true" />Remove image
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function JournalManager({ posts, onChanged, notify }) {
+  const [editing, setEditing] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [confirmation, setConfirmation] = useState(null)
+
+  const savePost = async (event) => {
+    event.preventDefault()
+    if (busy) return
+    const form = new FormData(event.currentTarget)
+    const title = String(form.get('title') ?? '').trim()
+    const slug = String(form.get('slug') ?? '').trim().toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    if (!slug) {
+      notify('error', 'Add a title or a URL slug containing English letters or numbers.')
+      return
+    }
+    const image = form.get('image')
+    const row = {
+      title,
+      slug,
+      category: String(form.get('category') ?? '').trim(),
+      content: String(form.get('content') ?? '').trim(),
+      published: form.has('published'),
+    }
+    let uploadedUrl = null
+    let saved = false
+    let warning = ''
+    setBusy(true)
+    try {
+      if (image?.size) {
+        notify('info', 'Preparing and uploading story image…')
+        uploadedUrl = await upload(image)
+        row.image_url = uploadedUrl
+      }
+      const request = editing?.id
+        ? supabase.from('journal_posts').update(row).eq('id', editing.id)
+        : supabase.from('journal_posts').insert(row)
+      const { error } = await request
+      if (error) throw error
+      saved = true
+      if (uploadedUrl && editing?.image_url) {
+        try {
+          await removeImages([editing.image_url])
+        } catch {
+          warning = 'The previous image could not be removed from storage.'
+        }
+      }
+    } catch (error) {
+      if (uploadedUrl && !saved) {
+        try {
+          await removeImages([uploadedUrl])
+        } catch {
+          console.error('Could not remove the unused journal image after a failed save.')
+        }
+      }
+      console.error('Journal post save failed:', error)
+      notify('error', 'We couldn’t save this story. Check the required fields, image, and your connection.')
+      setBusy(false)
+      return
+    }
+    setEditing(null)
+    let refreshFailed = false
+    try {
+      await onChanged()
+    } catch {
+      refreshFailed = true
+    }
+    if (refreshFailed) warning = `${warning ? `${warning} ` : ''}The dashboard could not refresh. Use Refresh to load the latest content.`
+    notify(warning ? 'error' : 'success', warning ? `Story saved. ${warning}` : 'Story saved.')
+    setBusy(false)
+  }
+
+  const changePublished = async (post) => {
+    setBusy(true)
+    try {
+      const { error } = await supabase.from('journal_posts')
+        .update({ published: !post.published }).eq('id', post.id)
+      if (error) throw error
+    } catch (error) {
+      console.error('Journal post publishing failed:', error)
+      notify('error', 'We couldn’t change this story’s publishing status. Try again.')
+      setBusy(false)
+      return
+    }
+    let refreshFailed = false
+    try {
+      await onChanged()
+    } catch {
+      refreshFailed = true
+    }
+    notify(refreshFailed ? 'error' : 'success', refreshFailed
+      ? 'Publishing status changed, but the dashboard could not refresh.'
+      : post.published ? 'Story unpublished.' : 'Story published.')
+    setBusy(false)
+  }
+
+  const deletePost = async (post) => {
+    setConfirmation(null)
+    setBusy(true)
+    let warning = ''
+    try {
+      const { error } = await supabase.from('journal_posts').delete().eq('id', post.id)
+      if (error) throw error
+      try {
+        await removeImages([post.image_url])
+      } catch {
+        warning = 'Its image could not be removed from storage.'
+      }
+    } catch (error) {
+      console.error('Journal post deletion failed:', error)
+      notify('error', 'We couldn’t delete this story. Check your connection and try again.')
+      setBusy(false)
+      return
+    }
+    let refreshFailed = false
+    try {
+      await onChanged()
+    } catch {
+      refreshFailed = true
+    }
+    if (refreshFailed) warning = `${warning ? `${warning} ` : ''}The dashboard could not refresh.`
+    notify(warning ? 'error' : 'success', warning ? `Story deleted. ${warning}` : 'Story deleted.')
+    setBusy(false)
+  }
+
+  return (
+    <section className="space-y-4">
+      {editing ? (
+        <form key={editing.id ?? 'new'} onSubmit={savePost} className={`${card} space-y-5 p-5 sm:p-7`}>
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="font-serif text-3xl">{editing.id ? 'Edit story' : 'Add a story'}</h2>
+            <button type="button" className={button} disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="journal-title" className={fieldLabel}>Title</label>
+              <input id="journal-title" name="title" defaultValue={editing.title ?? ''} required maxLength={200} className={input} disabled={busy} />
+            </div>
+            <div>
+              <label htmlFor="journal-slug" className={fieldLabel}>URL slug</label>
+              <input id="journal-slug" name="slug" defaultValue={editing.slug ?? ''} maxLength={200}
+                placeholder="Generated from the title if blank" className={input} disabled={busy} />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="journal-category" className={fieldLabel}>Category</label>
+              <input id="journal-category" name="category" defaultValue={editing.category ?? ''} maxLength={100} className={input} disabled={busy} />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="journal-content" className={fieldLabel}>Story text</label>
+              <textarea id="journal-content" name="content" defaultValue={editing.content ?? ''} rows={14} required
+                className={input} disabled={busy} />
+              <p className="mt-2 text-sm text-stone-600">Text only. Line breaks are preserved on the published story.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="journal-image" className={fieldLabel}>Story image</label>
+              <input id="journal-image" name="image" type="file" accept="image/*" required={!editing.id && !editing.image_url}
+                className={`${input} file:mr-3 file:border-0 file:bg-stone-100 file:px-3 file:py-2`} disabled={busy} />
+              {editing.image_url && <img src={editing.image_url} alt="" className="mt-3 aspect-[3/2] max-h-64 w-full object-cover sm:w-96" />}
+            </div>
+          </div>
+          <label className="flex items-center gap-3 text-sm font-semibold">
+            <input name="published" type="checkbox" defaultChecked={Boolean(editing.published)} disabled={busy} className="h-4 w-4 accent-black" />
+            Published
+          </label>
+          <button type="submit" className={primaryButton} disabled={busy}>
+            {busy ? <Spinner label="Saving story" /> : <FiSave aria-hidden="true" />}Save story
+          </button>
+        </form>
+      ) : (
+        <>
+          <div className={`${card} flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between`}>
+            <div>
+              <h2 className="font-serif text-2xl">Journal stories</h2>
+              <p className="mt-1 text-sm text-stone-600">Write and publish stories for The Journal.</p>
+            </div>
+            <button type="button" onClick={() => setEditing({})} className={primaryButton}><FiPlus aria-hidden="true" />Add story</button>
+          </div>
+          {!posts.length ? (
+            <div className={`${card} p-8 text-center`}>
+              <h3 className="font-serif text-2xl">No stories yet</h3>
+              <p className="mt-2 text-sm text-stone-600">Add a story to start building The Journal.</p>
+            </div>
+          ) : posts.map((post) => (
+            <article key={post.id} className={`${card} flex flex-col gap-4 p-4 sm:flex-row sm:items-center`}>
+              {post.image_url && <img src={post.image_url} alt="" className="h-24 w-24 border border-stone-300 object-cover" />}
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">{post.title}</h3>
+                <p className="mt-1 text-sm text-stone-600">{post.category || 'Journal'} · {post.published ? 'Published' : 'Draft'}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setEditing(post)} className={button}><FiEdit2 aria-hidden="true" />Edit</button>
+                <button type="button" onClick={() => { void changePublished(post) }} disabled={busy} className={button}>
+                  {post.published ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}{post.published ? 'Unpublish' : 'Publish'}
+                </button>
+                <button type="button" onClick={() => setConfirmation({ kind: 'delete_post', label: post.title, post })} disabled={busy} className={button}>
+                  <FiTrash2 aria-hidden="true" />Delete
+                </button>
+              </div>
+            </article>
+          ))}
+        </>
+      )}
+      <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)}
+        onConfirm={() => { if (confirmation?.post) void deletePost(confirmation.post) }} />
+    </section>
+  )
+}
+
 function ConfirmDialog({ confirmation, onClose, onConfirm }) {
   const dialog = useRef(null)
 
@@ -599,7 +907,7 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
           <h2 id="confirm-title" className="font-serif text-3xl">
             {confirmation.kind === 'remove_admin'
               ? 'Confirm admin removal'
-              : confirmation.kind === 'delete' || confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video' || confirmation.kind === 'delete_all_analytics'
+              : confirmation.kind === 'delete' || confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video' || confirmation.kind === 'delete_all_analytics' || confirmation.kind === 'delete_post'
                 ? 'Confirm deletion'
                 : confirmation.kind === 'create_admin' ? 'Confirm admin creation' : 'Confirm changes'}
           </h2>
@@ -614,7 +922,7 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
               ? <>Delete the enquiry from <span className="font-semibold">{confirmation.label}</span>? This cannot be undone.</>
               : confirmation.kind === 'delete_video'
               ? <>Remove <span className="font-semibold">the About video</span>? This cannot be undone.</>
-              : confirmation.kind === 'delete'
+              : confirmation.kind === 'delete' || confirmation.kind === 'delete_post'
               ? <>Delete <span className="font-semibold">{confirmation.label}</span>? This cannot be undone.</>
               : confirmation.kind === 'reorder'
                 ? <>Are you sure you want to change the display order for <span className="font-semibold">{confirmation.label}</span>?</>
@@ -629,7 +937,7 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
               ? 'Keep analytics'
               : confirmation.kind === 'remove_admin'
                 ? 'Keep admin'
-                : confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video'
+                : confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video' || confirmation.kind === 'delete_post'
                   ? 'Keep'
                   : confirmation.kind === 'delete' ? 'Keep item' : 'Go back'}
           </button>
@@ -640,7 +948,7 @@ function ConfirmDialog({ confirmation, onClose, onConfirm }) {
                 ? <><FiTrash2 aria-hidden="true" />Remove admin</>
                 : confirmation.kind === 'delete_all_analytics'
               ? <><FiTrash2 aria-hidden="true" />Delete all</>
-              : confirmation.kind === 'delete' || confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video'
+              : confirmation.kind === 'delete' || confirmation.kind === 'delete_enquiry' || confirmation.kind === 'delete_video' || confirmation.kind === 'delete_post'
               ? <><FiTrash2 aria-hidden="true" />Delete</>
               : confirmation.kind === 'reorder'
                 ? <><FiCheck aria-hidden="true" />Confirm order</>
@@ -1442,6 +1750,7 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
   const [stats, setStats] = useState([])
   const [heroSlides, setHeroSlides] = useState([])
   const [teamMembers, setTeamMembers] = useState([])
+  const [journalPosts, setJournalPosts] = useState([])
   const [visitorEvents, setVisitorEvents] = useState([])
   const [visitorLoading, setVisitorLoading] = useState(false)
   const [visitorError, setVisitorError] = useState('')
@@ -1470,8 +1779,9 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
         supabase.from('stats').select('*').order('sort_order'),
         supabase.from('hero_slides').select('*').order('sort_order'),
         supabase.from('team_members').select('*').order('sort_order'),
+        supabase.from('journal_posts').select('*').order('created_at', { ascending: false }),
       ])
-      const [projectRows, contactRows, site, serviceRows, statRows, slides, people] = results
+      const [projectRows, contactRows, site, serviceRows, statRows, slides, people, posts] = results
       setProjects(projectRows.data ?? [])
       setContacts(contactRows.data ?? [])
       setSettings(site.data ?? null)
@@ -1479,6 +1789,7 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
       setStats(statRows.data ?? [])
       setHeroSlides(slides.data ?? [])
       setTeamMembers(people.data ?? [])
+      setJournalPosts(posts.data ?? [])
       const failed = results.some((result) => result.error) || (!site.data && !site.error)
       setLoadError(failed)
       if (failed && !silent) notify('error', 'Dashboard data couldn’t load. Check your connection, then use Refresh to try again.')
@@ -1667,11 +1978,12 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
     }
   }
 
-  const tabs = ['Enquiries', 'Visitors', 'Projects', 'Company', 'About', 'What we do', 'Experience', 'Home slides', 'People', 'Account', 'Admins']
+  const tabs = ['Enquiries', 'Visitors', 'Projects', 'Journal', 'Company', 'About', 'What we do', 'Experience', 'Home slides', 'People', 'Account', 'Admins']
   const pageTitles = {
     Enquiries: 'Enquiries',
     Visitors: 'Visitors',
     Projects: 'Projects',
+    Journal: 'Journal',
     Company: 'Company details',
     About: 'About the studio',
     'What we do': 'What we do',
@@ -1733,6 +2045,7 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
     Enquiries: FiMail,
     Visitors: FiBarChart2,
     Projects: FiImage,
+    Journal: FiBookOpen,
     Company: FiHome,
     About: FiUsers,
     'What we do': FiBriefcase,
@@ -1943,7 +2256,22 @@ function Dashboard({ user, onUserUpdated, notify, onLogout, loggingOut }) {
                   </section>
                 ))}
 
-              {tab === 'Company' && settings && <SettingsForm settings={settings} fields={COMPANY_FIELDS} onSave={saveSettings} notify={notify} />}
+              {tab === 'Company' && settings && (
+                <div className="space-y-6">
+                  <SettingsForm settings={settings} fields={COMPANY_FIELDS} onSave={saveSettings} notify={notify} />
+                  <CallToActionImageManager
+                    settings={settings}
+                    notify={notify}
+                    onChanged={async (imageUrl) => {
+                      setSettings((current) => current ? { ...current, cta_image_url: imageUrl } : current)
+                      await refreshContent()
+                    }}
+                  />
+                </div>
+              )}
+              {tab === 'Journal' && (
+                <JournalManager posts={journalPosts} onChanged={refreshContent} notify={notify} />
+              )}
               {tab === 'About' && settings && (
                 <div className="space-y-6">
                   <SettingsForm settings={settings} fields={ABOUT_FIELDS} onSave={saveSettings} notify={notify} />
