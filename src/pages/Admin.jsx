@@ -38,6 +38,7 @@ const button = 'inline-flex min-h-11 items-center justify-center gap-2 border bo
 const primaryButton = `${button} border-2`
 const card = 'admin-card border border-stone-200 bg-white'
 const fieldLabel = 'mb-2 block text-sm font-semibold'
+const MAX_IMAGE_SIZE = 3 * 1024 * 1024
 
 async function toWebp(file) {
   let bmp
@@ -59,10 +60,10 @@ async function toWebp(file) {
     const blob = await new Promise((resolve, reject) => {
       canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The browser could not encode the image as WebP.')), 'image/webp', quality)
     })
-    if (blob.type !== 'image/webp' || blob.size >= 200000) continue
+    if (blob.type !== 'image/webp' || blob.size > MAX_IMAGE_SIZE) continue
     return blob
   }
-  throw new Error('The image could not be resized below 200 KB. Choose a smaller image.')
+  throw new Error('The image could not be resized to 3 MB or less. Choose a smaller image.')
 }
 
 function logSupabaseError(operation, error) {
@@ -118,6 +119,46 @@ async function upload(file, operation = 'Image upload') {
   if (error) {
     logSupabaseError(`${operation} storage upload`, error)
     throw error
+  }
+  return bucket.getPublicUrl(path).data.publicUrl
+}
+
+async function uploadJournalImage(file) {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Choose an image file such as JPEG, PNG, GIF, or WebP.')
+  }
+  if (file.size > MAX_IMAGE_SIZE) {
+    throw new Error('The image must be 3 MB or smaller.')
+  }
+  const extensions = {
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/avif': 'avif',
+    'image/bmp': 'bmp',
+    'image/tiff': 'tif',
+    'image/svg+xml': 'svg',
+  }
+  const extension = extensions[file.type]
+    ?? file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toLowerCase()
+    ?? 'img'
+  const path = `${crypto.randomUUID()}.${extension}`
+  const bucket = supabase.storage.from('project-images')
+  let result
+  try {
+    result = await bucket.upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    })
+  } catch (error) {
+    logSupabaseError('Journal story image storage upload', error)
+    throw error
+  }
+  if (result.error) {
+    logSupabaseError('Journal story image storage upload', result.error)
+    throw result.error
   }
   return bucket.getPublicUrl(path).data.publicUrl
 }
@@ -769,7 +810,7 @@ function JournalManager({ posts, onChanged, notify }) {
       if (image?.size) {
         notify('info', 'Preparing and uploading story image…')
         failureStage = 'image upload'
-        uploadedUrl = await upload(image, 'Journal story image')
+        uploadedUrl = await uploadJournalImage(image)
         row.image_url = uploadedUrl
       }
       failureStage = editing?.id ? 'update' : 'insert'
