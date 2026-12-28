@@ -141,6 +141,7 @@ export default function Layout() {
               className="inline-flex min-h-10 items-center px-3 font-medium hover:text-stone-950 hover:underline">
               Privacy choices
             </button>
+            <Link to="/help" className="inline-flex min-h-10 items-center px-3 font-medium hover:text-stone-950 hover:underline">Help</Link>
             <Link to="/privacy" className="inline-flex min-h-10 items-center px-3 font-medium hover:text-stone-950 hover:underline">Privacy policy</Link>
             <Link to="/terms" className="inline-flex min-h-10 items-center px-3 font-medium hover:text-stone-950 hover:underline">Terms of service</Link>
             <a href="#top" className="inline-flex min-h-10 items-center px-3 font-medium hover:text-stone-950 hover:underline">Back to top ↑</a>
