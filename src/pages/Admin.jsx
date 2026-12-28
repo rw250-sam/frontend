@@ -1553,8 +1553,8 @@ function AccountSettings({ user, onUserUpdated, notify }) {
 
   const submitPassword = (event) => {
     event.preventDefault()
-    if (newPassword.length < 4) {
-      notify('error', 'Your new password must have at least 4 characters.')
+    if (newPassword.length < 8) {
+      notify('error', 'Your new password must have at least 8 characters.')
       return
     }
     if (newPassword !== confirmPassword) {
@@ -1655,7 +1655,7 @@ function AccountSettings({ user, onUserUpdated, notify }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-serif text-xl">Change password</h3>
-              <p className="mt-1 text-sm text-stone-600">Choose a new password of at least 4 characters.</p>
+              <p className="mt-1 text-sm text-stone-600">Choose a new password of at least 8 characters.</p>
             </div>
             {!passwordEditing && <button type="button" onClick={() => setPasswordEditing(true)} className={button}><FiEdit2 aria-hidden="true" />Edit password</button>}
           </div>
@@ -1668,12 +1668,12 @@ function AccountSettings({ user, onUserUpdated, notify }) {
               </div>
               <div>
                 <label htmlFor="account-new-password" className={fieldLabel}>New password</label>
-                <input id="account-new-password" type="password" autoComplete="new-password" required minLength={4}
+                <input id="account-new-password" type="password" autoComplete="new-password" required minLength={8}
                   value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
               </div>
               <div>
                 <label htmlFor="account-confirm-password" className={fieldLabel}>Confirm new password</label>
-                <input id="account-confirm-password" type="password" autoComplete="new-password" required minLength={4}
+                <input id="account-confirm-password" type="password" autoComplete="new-password" required minLength={8}
                   value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={input} disabled={busyAction === 'password'} />
               </div>
               <div className="flex flex-wrap gap-2">
